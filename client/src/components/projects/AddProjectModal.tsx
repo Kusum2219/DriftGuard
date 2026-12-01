@@ -5,7 +5,7 @@ import type { CreateProjectInput } from '../../types/project.types';
 
 interface AddProjectModalProps {
   onClose: () => void;
-  onAdd: (input: CreateProjectInput) => boolean;
+  onAdd: (input: CreateProjectInput) => Promise<boolean>;
 }
 
 export default function AddProjectModal({
@@ -17,7 +17,7 @@ export default function AddProjectModal({
   const [description, setDescription] = useState('');
   const [error, setError] = useState('');
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError('');
 
@@ -41,12 +41,11 @@ export default function AddProjectModal({
       return;
     }
 
-    const success = onAdd({
+    const success = await onAdd({
   name,
   repositoryUrl,
   description,
 });
-
 if (success) {
   onClose();
 } else {

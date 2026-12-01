@@ -1,43 +1,59 @@
-import type { Project, CreateProjectInput } from '../types/project.types';
 
-const STORAGE_KEY = 'driftguard_projects';
+import { api } from './api';
+import type {
+  Project,
+  CreateProjectInput,
+  UpdateProjectInput,
+} from '../types/project.types';
+
+interface BackendProject {
+  id: string;
+  name: string;
+  repositoryUrl: string;
+  description: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+function formatProject(project: BackendProject): Project {
+  return {
+    ...project,
+    status: 'connected',
+  };
+}
 
 export const projectService = {
-  getAll(): Project[] {
-    try {
-      const stored = localStorage.getItem(STORAGE_KEY);
-      return stored ? (JSON.parse(stored) as Project[]) : [];
-    } catch {
-      return [];
-    }
+  async getAll(): Promise<Project[]> {
+    const response = await api.get<BackendProject[]>('/projects');
+    return response.data.map(formatProject);
   },
 
-  getById(id: string): Project | undefined {
-    return this.getAll().find((project) => project.id === id);
-  },
-
-  create(input: CreateProjectInput): Project {
-    const projects = this.getAll();
-
-    const project: Project = {
-      id: crypto.randomUUID(),
-      name: input.name.trim(),
-      repositoryUrl: input.repositoryUrl.trim(),
-      description: input.description.trim(),
-      createdAt: new Date().toISOString(),
-      status: 'connected',
-    };
-
-    localStorage.setItem(
-      STORAGE_KEY,
-      JSON.stringify([project, ...projects]),
+  async getById(id: string): Promise<Project> {
+    const response = await api.get<BackendProject>(
+      `/projects/${encodeURIComponent(id)}`,
     );
 
-    return project;
+    return formatProject(response.data);
   },
 
-  delete(id: string): void {
-    const projects = this.getAll().filter((project) => project.id !== id);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(projects));
+  async create(input: CreateProjectInput): Promise<Project> {
+    const response = await api.post<BackendProject>('/projects', input);
+    return formatProject(response.data);
+  },
+
+  async update(
+    id: string,
+    input: UpdateProjectInput,
+  ): Promise<Project> {
+    const response = await api.patch<BackendProject>(
+      `/projects/${encodeURIComponent(id)}`,
+      input,
+    );
+
+    return formatProject(response.data);
+  },
+
+  async delete(id: string): Promise<void> {
+    await api.delete<null>(`/projects/${encodeURIComponent(id)}`);
   },
 };

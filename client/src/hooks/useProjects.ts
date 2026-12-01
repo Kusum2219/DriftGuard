@@ -1,42 +1,62 @@
-import { useCallback, useState } from 'react';
-import { projectService } from '../services/projectService';
-import type { CreateProjectInput, Project } from '../types/project.types';
 
-function normalizeRepositoryUrl(url: string): string {
-  return url.trim().replace(/\/+$/, '').toLowerCase();
-}
+import { useCallback, useEffect, useState } from 'react';
+import { projectService } from '../services/projectService';
+import type {
+  CreateProjectInput,
+  Project,
+} from '../types/project.types';
 
 export function useProjects() {
-  const [projects, setProjects] = useState<Project[]>(() =>
-    projectService.getAll(),
-  );
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
-  const addProject = useCallback((input: CreateProjectInput) => {
-    const normalizedUrl = normalizeRepositoryUrl(input.repositoryUrl);
+  const fetchProjects = useCallback(async () => {
+    try {
+      setLoading(true);
+      setError('');
 
-    const alreadyExists = projectService.getAll().some(
-      (project) =>
-        normalizeRepositoryUrl(project.repositoryUrl) === normalizedUrl,
-    );
-
-    if (alreadyExists) {
-      throw new Error('This GitHub repository is already connected.');
+      const data = await projectService.getAll();
+      setProjects(data);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Unable to fetch projects.',
+      );
+    } finally {
+      setLoading(false);
     }
-
-    const project = projectService.create(input);
-    setProjects((current) => [project, ...current]);
-
-    return project;
   }, []);
 
-  const removeProject = useCallback((id: string) => {
-    projectService.delete(id);
-    setProjects((current) => current.filter((project) => project.id !== id));
+  useEffect(() => {
+    void fetchProjects();
+  }, [fetchProjects]);
+
+  const addProject = useCallback(
+    async (input: CreateProjectInput) => {
+      const project = await projectService.create(input);
+
+      setProjects((current) => [project, ...current]);
+      setError('');
+
+      return project;
+    },
+    [],
+  );
+
+  const removeProject = useCallback(async (id: string) => {
+    await projectService.delete(id);
+
+    setProjects((current) =>
+      current.filter((project) => project.id !== id),
+    );
   }, []);
 
   return {
     projects,
+    loading,
+    error,
     addProject,
     removeProject,
+    refreshProjects: fetchProjects,
   };
 }
