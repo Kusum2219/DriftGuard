@@ -1,3 +1,4 @@
+
 generator client {
   provider = "prisma-client-js"
 }
@@ -7,6 +8,7 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+// PROJECT
 model Project {
   id            String   @id @default(uuid())
   name          String
@@ -15,5 +17,129 @@ model Project {
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
+  endpoints APIEndpoint[]
+  scans     Scan[]
+
   @@index([createdAt])
+}
+
+// DISCOVERED API ENDPOINTS
+model APIEndpoint {
+  id            String   @id @default(uuid())
+  projectId     String
+  method        String
+  path          String
+  routeFile     String?
+  description   String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  project    Project            @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  versions   ContractVersion[]
+  changes    Change[]
+  consumers  ConsumerReference[]
+
+  @@unique([projectId, method, path])
+  @@index([projectId])
+}
+
+// API RESPONSE CONTRACT HISTORY
+model ContractVersion {
+  id             String   @id @default(uuid())
+  endpointId     String
+  version        Int
+  responseSchema Json
+  requestSchema  Json?
+  statusCode     Int?
+  createdAt      DateTime @default(now())
+
+  endpoint       APIEndpoint @relation(fields: [endpointId], references: [id], onDelete: Cascade)
+  changesFrom    Change[]    @relation("PreviousVersion")
+  changesTo      Change[]    @relation("CurrentVersion")
+
+  @@unique([endpointId, version])
+  @@index([endpointId, createdAt])
+}
+
+// REPOSITORY SCAN HISTORY
+model Scan {
+  id                String     @id @default(uuid())
+  projectId         String
+  status            ScanStatus @default(PENDING)
+  commitHash        String?
+  branch            String?
+  endpointsDiscovered Int      @default(0)
+  changesDetected   Int        @default(0)
+  errorMessage      String?
+  startedAt         DateTime   @default(now())
+  completedAt       DateTime?
+
+  project Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  changes Change[]
+
+  @@index([projectId, startedAt])
+  @@index([status])
+}
+
+// DETECTED CONTRACT CHANGES
+model Change {
+  id                String         @id @default(uuid())
+  endpointId        String
+  scanId            String
+  previousVersionId String?
+  currentVersionId  String?
+  type              ChangeType
+  severity          ChangeSeverity
+  fieldPath         String?
+  description       String
+  detectedAt        DateTime       @default(now())
+
+  endpoint        APIEndpoint     @relation(fields: [endpointId], references: [id], onDelete: Cascade)
+  scan            Scan            @relation(fields: [scanId], references: [id], onDelete: Cascade)
+  previousVersion ContractVersion? @relation("PreviousVersion", fields: [previousVersionId], references: [id], onDelete: SetNull)
+  currentVersion  ContractVersion? @relation("CurrentVersion", fields: [currentVersionId], references: [id], onDelete: SetNull)
+
+  @@index([endpointId])
+  @@index([scanId])
+  @@index([severity])
+}
+
+// FRONTEND API CONSUMER REFERENCES
+model ConsumerReference {
+  id            String   @id @default(uuid())
+  endpointId    String
+  filePath      String
+  componentName String?
+  lineNumber    Int?
+  usageType     String?
+  createdAt     DateTime @default(now())
+
+  endpoint APIEndpoint @relation(fields: [endpointId], references: [id], onDelete: Cascade)
+
+  @@index([endpointId])
+  @@index([filePath])
+}
+
+// ENUMS
+enum ScanStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+}
+
+enum ChangeType {
+  ENDPOINT_ADDED
+  ENDPOINT_REMOVED
+  FIELD_ADDED
+  FIELD_REMOVED
+  FIELD_TYPE_CHANGED
+  REQUIRED_FIELD_ADDED
+  REQUIRED_FIELD_REMOVED
+}
+
+enum ChangeSeverity {
+  BREAKING
+  RISKY
+  SAFE
 }

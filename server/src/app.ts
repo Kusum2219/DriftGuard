@@ -2,6 +2,7 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import cors from 'cors';
 
 import projectRoutes from './routes/project.routes';
+import scanRoutes from './routes/scan.routes';
 
 const app = express();
 
@@ -22,6 +23,7 @@ app.get('/api/health', (_req, res) => {
 });
 
 app.use('/api/projects', projectRoutes);
+app.use('/api', scanRoutes);
 
 // Central error handler
 app.use(
