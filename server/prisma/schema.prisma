@@ -25,19 +25,19 @@ model Project {
 
 // DISCOVERED API ENDPOINTS
 model APIEndpoint {
-  id            String   @id @default(uuid())
-  projectId     String
-  method        String
-  path          String
-  routeFile     String?
-  description   String?
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  id          String   @id @default(uuid())
+  projectId   String
+  method      String
+  path        String
+  routeFile   String?
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
-  project    Project            @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  versions   ContractVersion[]
-  changes    Change[]
-  consumers  ConsumerReference[]
+  project   Project            @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  versions  ContractVersion[]
+  changes   Change[]
+  consumers ConsumerReference[]
 
   @@unique([projectId, method, path])
   @@index([projectId])
@@ -47,35 +47,41 @@ model APIEndpoint {
 model ContractVersion {
   id             String   @id @default(uuid())
   endpointId     String
+  scanId         String?
   version        Int
   responseSchema Json
   requestSchema  Json?
   statusCode     Int?
   createdAt      DateTime @default(now())
 
-  endpoint       APIEndpoint @relation(fields: [endpointId], references: [id], onDelete: Cascade)
-  changesFrom    Change[]    @relation("PreviousVersion")
-  changesTo      Change[]    @relation("CurrentVersion")
+  endpoint APIEndpoint @relation(fields: [endpointId], references: [id], onDelete: Cascade)
+  scan     Scan?       @relation(fields: [scanId], references: [id], onDelete: SetNull)
+
+  changesFrom Change[] @relation("PreviousVersion")
+  changesTo   Change[] @relation("CurrentVersion")
 
   @@unique([endpointId, version])
+  @@unique([endpointId, scanId])
   @@index([endpointId, createdAt])
+  @@index([scanId])
 }
 
 // REPOSITORY SCAN HISTORY
 model Scan {
-  id                String     @id @default(uuid())
-  projectId         String
-  status            ScanStatus @default(PENDING)
-  commitHash        String?
-  branch            String?
-  endpointsDiscovered Int      @default(0)
-  changesDetected   Int        @default(0)
-  errorMessage      String?
-  startedAt         DateTime   @default(now())
-  completedAt       DateTime?
+  id                  String     @id @default(uuid())
+  projectId           String
+  status              ScanStatus @default(PENDING)
+  commitHash          String?
+  branch              String?
+  endpointsDiscovered Int        @default(0)
+  changesDetected     Int        @default(0)
+  errorMessage        String?
+  startedAt           DateTime   @default(now())
+  completedAt         DateTime?
 
-  project Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  changes Change[]
+  project          Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  changes          Change[]
+  contractVersions ContractVersion[]
 
   @@index([projectId, startedAt])
   @@index([status])
@@ -94,8 +100,8 @@ model Change {
   description       String
   detectedAt        DateTime       @default(now())
 
-  endpoint        APIEndpoint     @relation(fields: [endpointId], references: [id], onDelete: Cascade)
-  scan            Scan            @relation(fields: [scanId], references: [id], onDelete: Cascade)
+  endpoint        APIEndpoint      @relation(fields: [endpointId], references: [id], onDelete: Cascade)
+  scan            Scan             @relation(fields: [scanId], references: [id], onDelete: Cascade)
   previousVersion ContractVersion? @relation("PreviousVersion", fields: [previousVersionId], references: [id], onDelete: SetNull)
   currentVersion  ContractVersion? @relation("CurrentVersion", fields: [currentVersionId], references: [id], onDelete: SetNull)
 
