@@ -22,8 +22,6 @@ export async function saveContractVersion(
   } = input;
 
   return prisma.$transaction(async (tx) => {
-    // Check whether this endpoint already has a version
-    // associated with the current scan.
     const existingVersion = await tx.contractVersion.findFirst({
       where: {
         endpointId,
@@ -33,10 +31,9 @@ export async function saveContractVersion(
 
     const schema = responseSchema as Prisma.InputJsonValue;
 
-    // If the scan is being processed again, update its version
-    // instead of creating a duplicate.
+    // Reprocessing the same scan updates its existing version.
     if (existingVersion) {
-      return tx.contractVersion.update({
+      const updatedVersion = await tx.contractVersion.update({
         where: {
           id: existingVersion.id,
         },
@@ -45,25 +42,38 @@ export async function saveContractVersion(
           statusCode,
         },
       });
+
+      const previousVersion = await tx.contractVersion.findFirst({
+        where: {
+          endpointId,
+          version: {
+            lt: existingVersion.version,
+          },
+        },
+        orderBy: {
+          version: 'desc',
+        },
+      });
+
+      return {
+        currentVersion: updatedVersion,
+        previousVersion,
+      };
     }
 
-    // Find the latest version for this endpoint.
-    const latestVersion = await tx.contractVersion.findFirst({
+    // Find the latest version before creating a new one.
+    const previousVersion = await tx.contractVersion.findFirst({
       where: {
         endpointId,
       },
       orderBy: {
         version: 'desc',
       },
-      select: {
-        version: true,
-      },
     });
 
-    const nextVersion = (latestVersion?.version ?? 0) + 1;
+    const nextVersion = (previousVersion?.version ?? 0) + 1;
 
-    // Create a new contract version.
-    return tx.contractVersion.create({
+    const currentVersion = await tx.contractVersion.create({
       data: {
         endpointId,
         scanId,
@@ -72,5 +82,10 @@ export async function saveContractVersion(
         statusCode,
       },
     });
+
+    return {
+      currentVersion,
+      previousVersion,
+    };
   });
 }

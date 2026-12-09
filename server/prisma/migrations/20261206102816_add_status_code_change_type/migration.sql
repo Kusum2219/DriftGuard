@@ -1,0 +1,2 @@
+-- AlterEnum
+ALTER TYPE "ChangeType" ADD VALUE 'STATUS_CODE_CHANGED';

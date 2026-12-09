@@ -4,6 +4,8 @@ import cors from 'cors';
 import projectRoutes from './routes/project.routes';
 import scanRoutes from './routes/scan.routes';
 import contractRoutes from './routes/contract.routes';
+import historyReportRoutes from './routes/historyReport.routes';
+import consumerRoutes from './routes/consumer.routes';
 
 const app = express();
 
@@ -26,6 +28,8 @@ app.get('/api/health', (_req, res) => {
 app.use('/api/projects', projectRoutes);
 app.use('/api', scanRoutes);
 app.use('/api', contractRoutes);
+app.use('/api', historyReportRoutes);
+app.use('/api', consumerRoutes);
 
 // Central error handler
 app.use(

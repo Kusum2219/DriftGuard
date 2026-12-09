@@ -9,6 +9,9 @@ import { saveContractVersion } from './contractVersion.service';
 import type { RepositoryAnalysisResult } from './scanner.types';
 
 import { readFile } from 'node:fs/promises';
+import { compareSchemas } from './schemaComparison.service';
+import type { JsonSchema } from './responseSchema.service';
+import { mapProjectConsumers } from './consumerMapping.service';
 
 export async function analyzeRepository(
   projectId: string,
@@ -52,7 +55,8 @@ export async function analyzeRepository(
 
   console.log(`Discovered ${allRoutes.length} API routes.`);
 
-  // 3. Save endpoints and contract versions.
+  
+  // Step 3: Save endpoints, contract versions and detected changes.
   for (const route of allRoutes) {
     const endpoint = await prisma.aPIEndpoint.upsert({
       where: {
@@ -73,19 +77,78 @@ export async function analyzeRepository(
       },
     });
 
-    if (route.responseSchema) {
-      await saveContractVersion({
+    if (!route.responseSchema) {
+      continue;
+    }
+
+    const versionResult = await saveContractVersion({
+      endpointId: endpoint.id,
+      scanId,
+      responseSchema: route.responseSchema,
+      statusCode: route.statusCode ?? null,
+    });
+
+    if (!versionResult.previousVersion) {
+      continue;
+    }
+
+    // Map frontend files that consume discovered API endpoints
+const consumerSummary = await mapProjectConsumers(
+  projectId,
+  repositoryPath,
+);
+
+console.log('Consumer mapping completed:', consumerSummary);
+
+    const detectedChanges = compareSchemas(
+  versionResult.previousVersion.responseSchema as JsonSchema,
+  versionResult.currentVersion.responseSchema as JsonSchema,
+  versionResult.previousVersion.statusCode,
+  versionResult.currentVersion.statusCode,
+);
+
+    // Remove old results if the same scan is processed again.
+    await prisma.change.deleteMany({
+      where: {
         endpointId: endpoint.id,
         scanId,
-        responseSchema: route.responseSchema,
-        statusCode: route.statusCode ?? null,
+      },
+    });
+
+    if (detectedChanges.length > 0) {
+      await prisma.change.createMany({
+        data: detectedChanges.map((change) => ({
+          endpointId: endpoint.id,
+          scanId,
+          previousVersionId: versionResult.previousVersion!.id,
+          currentVersionId: versionResult.currentVersion.id,
+          type: change.type,
+          severity: change.severity,
+          fieldPath: change.fieldPath,
+          description: change.description,
+        })),
       });
     }
   }
 
+  // Step 4: Update the total detected changes for this scan.
+  const changesDetected = await prisma.change.count({
+    where: {
+      scanId,
+    },
+  });
+
+  await prisma.scan.update({
+    where: {
+      id: scanId,
+    },
+    data: {
+      changesDetected,
+    },
+  });
   return {
-    filesDiscovered: files.length,
-    routesDiscovered: allRoutes.length,
-    routes: allRoutes,
-  };
+  filesDiscovered: files.length,
+  routesDiscovered: allRoutes.length,
+  routes: allRoutes,
+};
 }
