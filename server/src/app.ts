@@ -6,6 +6,7 @@ import scanRoutes from './routes/scan.routes';
 import contractRoutes from './routes/contract.routes';
 import historyReportRoutes from './routes/historyReport.routes';
 import consumerRoutes from './routes/consumer.routes';
+import endpointQueryRoutes from './routes/endpointQuery.routes';
 
 const app = express();
 
@@ -30,6 +31,7 @@ app.use('/api', scanRoutes);
 app.use('/api', contractRoutes);
 app.use('/api', historyReportRoutes);
 app.use('/api', consumerRoutes);
+app.use('/api', endpointQueryRoutes);
 
 // Central error handler
 app.use(

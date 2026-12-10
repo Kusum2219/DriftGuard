@@ -1,66 +1,49 @@
 
-const API_BASE_URL =
-  import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
-
-async function apiRequest<T>(endpoint: string): Promise<T> {
-  const response = await fetch(`${API_BASE_URL}${endpoint}`);
-
-  const result = await response.json();
-
-  if (!response.ok || result.success === false) {
-    throw new Error(result.message || 'API request failed.');
-  }
-
-  return result.data as T;
-}
+import { api } from './api';
 
 export const monitoringService = {
-  // Project scan history
   getProjectHistory(projectId: string) {
-    return apiRequest<any>(
-      `/projects/${projectId}/history`,
-    );
+    return api.get<any>(`/projects/${projectId}/history`)
+      .then((res) => res.data);
   },
 
-  // Endpoint contract versions
   getContractHistory(endpointId: string) {
-    return apiRequest<any>(
-      `/endpoints/${endpointId}/contracts`,
-    );
+    return api.get<any>(`/endpoints/${endpointId}/contracts`)
+      .then((res) => res.data);
   },
 
-  // Endpoint changes
   getEndpointChanges(endpointId: string) {
-    return apiRequest<any>(
-      `/endpoints/${endpointId}/changes`,
-    );
+    return api.get<any>(`/endpoints/${endpointId}/changes`)
+      .then((res) => res.data);
   },
 
-  // Project consumers
   getProjectConsumers(projectId: string) {
-    return apiRequest<any>(
-      `/projects/${projectId}/consumers`,
-    );
+    return api.get<any>(`/projects/${projectId}/consumers`)
+      .then((res) => res.data);
   },
 
-  // Affected consumers
   getAffectedConsumers(scanId: string) {
-    return apiRequest<any>(
-      `/scans/${scanId}/affected-consumers`,
-    );
+    return api.get<any>(`/scans/${scanId}/affected-consumers`)
+      .then((res) => res.data);
   },
 
-  // Complete project report
   getProjectReport(projectId: string) {
-    return apiRequest<any>(
-      `/projects/${projectId}/report`,
-    );
+    return api.get<any>(`/projects/${projectId}/report`)
+      .then((res) => res.data);
   },
 
-  // Individual scan report
   getScanReport(scanId: string) {
-    return apiRequest<any>(
-      `/scans/${scanId}/report`,
-    );
+    return api.get<any>(`/scans/${scanId}/report`)
+      .then((res) => res.data);
+  },
+
+  getProjectEndpoints(projectId: string) {
+    return api.get<any>(`/projects/${projectId}/endpoints`)
+      .then((res) => res.data);
+  },
+
+  getEndpointDetails(endpointId: string) {
+    return api.get<any>(`/endpoints/${endpointId}/details`)
+      .then((res) => res.data);
   },
 };
