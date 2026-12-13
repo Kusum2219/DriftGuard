@@ -7,7 +7,6 @@ import {
   ShieldCheck,
   Activity,
   ArrowUpRight,
-  RefreshCw,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
@@ -18,6 +17,9 @@ import { monitoringService } from '../services/monitoringService';
 
 interface DashboardSummary {
   totalProjects: number;
+  totalScans: number;
+  completedScans: number;
+  failedScans: number;
   totalEndpoints: number;
   breaking: number;
   safe: number;
@@ -26,12 +28,33 @@ interface DashboardSummary {
   recentScans: any[];
 }
 
+interface ProjectReport {
+  project: {
+    id: string;
+    name: string;
+  };
+  summary: {
+    totalScans: number;
+    completedScans: number;
+    failedScans: number;
+    totalEndpoints: number;
+    breaking: number;
+    safe: number;
+    risky: number;
+    totalChanges: number;
+  };
+  scans?: any[];
+}
+
 export default function Dashboard() {
   const navigate = useNavigate();
   const { projects, loading: projectsLoading } = useProjects();
 
   const [summary, setSummary] = useState<DashboardSummary>({
     totalProjects: 0,
+    totalScans: 0,
+    completedScans: 0,
+    failedScans: 0,
     totalEndpoints: 0,
     breaking: 0,
     safe: 0,
@@ -53,7 +76,7 @@ export default function Dashboard() {
         setLoading(true);
         setError('');
 
-        const reports = await Promise.all(
+        const reports: ProjectReport[] = await Promise.all(
           projects.map((project) =>
             monitoringService.getProjectReport(project.id),
           ),
@@ -66,11 +89,18 @@ export default function Dashboard() {
             const stats = report.summary;
 
             return {
-              totalEndpoints: result.totalEndpoints + stats.totalEndpoints,
-              breaking: result.breaking + stats.breaking,
-              safe: result.safe + stats.safe,
-              risky: result.risky + stats.risky,
-              totalChanges: result.totalChanges + stats.totalChanges,
+              totalScans: result.totalScans + (stats.totalScans ?? 0),
+              completedScans:
+                result.completedScans + (stats.completedScans ?? 0),
+              failedScans:
+                result.failedScans + (stats.failedScans ?? 0),
+              totalEndpoints:
+                result.totalEndpoints + (stats.totalEndpoints ?? 0),
+              breaking: result.breaking + (stats.breaking ?? 0),
+              safe: result.safe + (stats.safe ?? 0),
+              risky: result.risky + (stats.risky ?? 0),
+              totalChanges:
+                result.totalChanges + (stats.totalChanges ?? 0),
               recentScans: [
                 ...result.recentScans,
                 ...(report.scans ?? []).map((scan: any) => ({
@@ -81,6 +111,9 @@ export default function Dashboard() {
             };
           },
           {
+            totalScans: 0,
+            completedScans: 0,
+            failedScans: 0,
             totalEndpoints: 0,
             breaking: 0,
             safe: 0,
@@ -218,9 +251,21 @@ export default function Dashboard() {
           ) : (
             <div className="mt-6 space-y-5">
               {[
-                { label: 'Breaking', value: summary.breaking, color: 'bg-red-500' },
-                { label: 'Risky', value: summary.risky, color: 'bg-amber-500' },
-                { label: 'Safe', value: summary.safe, color: 'bg-emerald-500' },
+                {
+                  label: 'Breaking',
+                  value: summary.breaking,
+                  color: 'bg-red-500',
+                },
+                {
+                  label: 'Risky',
+                  value: summary.risky,
+                  color: 'bg-amber-500',
+                },
+                {
+                  label: 'Safe',
+                  value: summary.safe,
+                  color: 'bg-emerald-500',
+                },
               ].map((item) => {
                 const percentage = summary.totalChanges
                   ? (item.value / summary.totalChanges) * 100
@@ -229,7 +274,9 @@ export default function Dashboard() {
                 return (
                   <div key={item.label}>
                     <div className="mb-2 flex justify-between text-sm">
-                      <span className="font-medium text-slate-700">{item.label}</span>
+                      <span className="font-medium text-slate-700">
+                        {item.label}
+                      </span>
                       <span className="text-slate-500">{item.value}</span>
                     </div>
                     <div className="h-2 overflow-hidden rounded-full bg-slate-100">
@@ -247,7 +294,9 @@ export default function Dashboard() {
 
         <Card>
           <h3 className="font-semibold text-slate-900">Recent Scans</h3>
-          <p className="mt-1 text-xs text-slate-500">Latest repository activity</p>
+          <p className="mt-1 text-xs text-slate-500">
+            Latest repository activity
+          </p>
 
           {loading ? (
             <p className="py-8 text-sm text-slate-500">Loading...</p>
@@ -261,7 +310,10 @@ export default function Dashboard() {
           ) : (
             <div className="mt-4 space-y-4">
               {summary.recentScans.map((scan: any) => (
-                <div key={scan.id} className="border-b border-slate-100 pb-3 last:border-0">
+                <div
+                  key={scan.id}
+                  className="border-b border-slate-100 pb-3 last:border-0"
+                >
                   <p className="truncate text-sm font-semibold text-slate-800">
                     {scan.projectName}
                   </p>
@@ -269,7 +321,8 @@ export default function Dashboard() {
                     {new Date(scan.startedAt).toLocaleString()}
                   </p>
                   <p className="mt-1 text-xs text-slate-500">
-                    {scan.endpointsDiscovered} endpoints · {scan.changesDetected} changes
+                    {scan.endpointsDiscovered} endpoints ·{' '}
+                    {scan.changesDetected} changes
                   </p>
                 </div>
               ))}

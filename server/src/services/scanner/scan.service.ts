@@ -92,14 +92,6 @@ export async function analyzeRepository(
       continue;
     }
 
-    // Map frontend files that consume discovered API endpoints
-const consumerSummary = await mapProjectConsumers(
-  projectId,
-  repositoryPath,
-);
-
-console.log('Consumer mapping completed:', consumerSummary);
-
     const detectedChanges = compareSchemas(
   versionResult.previousVersion.responseSchema as JsonSchema,
   versionResult.currentVersion.responseSchema as JsonSchema,
@@ -130,6 +122,18 @@ console.log('Consumer mapping completed:', consumerSummary);
       });
     }
   }
+
+  // Step 4: Map frontend consumers once after all endpoints are saved.
+try {
+  const consumerSummary = await mapProjectConsumers(
+    projectId,
+    repositoryPath,
+  );
+
+  console.log('Consumer mapping completed:', consumerSummary);
+} catch (error) {
+  console.error('Consumer mapping failed:', error);
+}
 
   // Step 4: Update the total detected changes for this scan.
   const changesDetected = await prisma.change.count({
